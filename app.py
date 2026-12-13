@@ -29,24 +29,23 @@ with 左.container(border=True, height="stretch"):
     st.subheader("查詢預測單價")
     月份 = st.selectbox("選擇月份（最上面是最新預測）", df["月份"][::-1])
     r = df[df["月份"] == 月份].iloc[0]
-    st.metric("線性迴歸預測（美元/公斤）", f"{r['線性迴歸']:.2f}")
+    st.metric("決策樹預測（美元/公斤）", f"{r['決策樹']:.2f}")
     a, b = st.columns(2)
     有實際 = pd.notna(r["進口單價"])
     a.metric("實際單價", f"{r['進口單價']:.2f}" if 有實際 else "尚未匯入")
-    b.metric("決策樹預測", f"{r['決策樹']:.2f}")
+    b.metric("線性迴歸預測", f"{r['線性迴歸']:.2f}")
     a.metric("上月單價", f"{r['上月單價']:.2f}")
-    b.metric("預測誤差", f"{r['線性迴歸'] - r['進口單價']:+.2f}" if 有實際 else "—")
+    b.metric("預測誤差", f"{r['決策樹'] - r['進口單價']:+.2f}" if 有實際 else "—")
     if not 有實際:
         st.caption("最新預測，還沒有實際單價")
-    elif r["初步值"] == "是":
-        st.caption("實際單價是初步值，沒有放進模型")
     else:
-        st.caption("這個月是測試資料" if r.name in 檔["測試"] else "這個月是訓練資料，模型已經看過")
+        說明 = "這個月是測試資料" if r.name in 檔["測試"] else "這個月是訓練資料，模型已經看過"
+        st.caption(說明 + ("；實際單價是初步值" if r["初步值"] == "是" else ""))
 
 # ---------------------------------------------------------------- 2. 走勢圖
 with 右.container(border=True, height="stretch"):
     st.subheader("每月實際與預測")
-    圖 = df.set_index("日期")[["進口單價", "線性迴歸", "決策樹"]].rename(columns={"進口單價": "實際單價"})
+    圖 = df.set_index("日期")[["進口單價", "決策樹", "線性迴歸"]].rename(columns={"進口單價": "實際單價"})
     起 = st.slider("開始年份（模型用 2021/01 起的資料）", 2021, 2026, 2021)
     st.line_chart(圖[圖.index.year >= 起], color=["#3E2723", "#D2762B", "#A89F98"], y_label="美元/公斤", height=300)
 
@@ -61,12 +60,14 @@ with 左.container(border=True, height="stretch"):
     缺口 = 甲.slider("合理價缺口（%）", -25.0, 40.0, float(round(最新["合理價缺口"] * 100, 1)), 0.1)
     匯率 = 乙.slider("上月匯率（台幣/美元）", 27.0, 35.0, float(round(最新["匯率_上月"], 2)), 0.01)
     條件 = pd.DataFrame([[期貨, 缺口 / 100, 匯率]], columns=特徵)
-    st.metric("試算單價（美元/公斤）", f"{線性.predict(條件)[0]:.2f}")
+    丙, 丁 = st.columns(2)
+    丙.metric("決策樹試算（美元/公斤）", f"{樹.predict(條件)[0]:.2f}")
+    丁.metric("線性迴歸試算", f"{線性.predict(條件)[0]:.2f}")
 
 # ---------------------------------------------------------------- 4. 模型評估
 with 右.container(border=True, height="stretch"):
     st.subheader("查看模型評估")
-    st.table(檔["成績"].loc[["線性迴歸", "決策樹迴歸"]].map("{:.3f}".format))
+    st.table(檔["成績"].loc[["決策樹迴歸", "線性迴歸"]].map("{:.3f}".format))
     st.caption("R² 越接近 1 越好；MSE、RMSE 越小越好。隨機抽出 20% 測試，共 14 個月。")
 
 st.caption("資料來源：財政部關務署（貨品號列 0901）、紐約咖啡期貨 KC=F、中央銀行。結果僅供參考。")
