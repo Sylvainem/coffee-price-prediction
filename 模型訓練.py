@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-咖啡豆進口單價：線性迴歸、決策樹迴歸
+咖啡豆進口單價：線性迴歸、隨機森林迴歸
   Y = 進口單價（美元/公斤）；X = 期貨_落後1月、合理價缺口、匯率_上月
   資料期間：2021/01 起（之前受疫情影響、市場不同，不放進模型）
   資料清理：用 Tukey 盒鬚圖法檢查離群值；最後兩個月是初步值，保留
@@ -13,10 +13,10 @@ import joblib
 from pathlib import Path
 
 import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
-from sklearn.tree import DecisionTreeRegressor
 
 資料夾 = Path(__file__).resolve().parent
 檔名 = "咖啡進口量_每月_2003-2026.csv"
@@ -65,7 +65,7 @@ if __name__ == "__main__":
     print("離群值", 離群.sum().to_dict())
     x_train, x_test, y_train, y_test = train_test_split(可用[特徵], 可用["進口單價"], test_size=0.2, random_state=42)
     模型 = {"線性迴歸": LinearRegression().fit(x_train, y_train),
-          "決策樹迴歸": DecisionTreeRegressor(max_depth=3, random_state=42).fit(x_train, y_train)}
+          "隨機森林": RandomForestRegressor(n_estimators=100, random_state=42).fit(x_train, y_train)}
     成績 = {名: 評估(y_test, m.predict(x_test)) for 名, m in 模型.items()}
     成績["對照：上月單價"] = 評估(y_test, 可用.loc[x_test.index, "上月單價"])
     表 = pd.DataFrame(成績).T
