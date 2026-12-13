@@ -2,6 +2,7 @@
 """
 咖啡豆進口單價：線性迴歸、決策樹迴歸
   Y = 進口單價（美元/公斤）；X = 期貨_落後1月、合理價缺口、匯率_上月
+  資料清理：刪除初步值，再用 Tukey 盒鬚圖法刪除離群值（Y 或任一特徵超出範圍就刪掉那個月）
   資料分割：train_test_split，80% 訓練、20% 測試，random_state=42
 資料：../咖啡進口量_每月_2003-2026.csv（關務署進口、紐約期貨、央行匯率）
 輸出：模型.pkl（兩個模型與評估結果，給 app.py 用）
@@ -42,6 +43,14 @@ def 讀取資料():
     return df.dropna(subset=特徵).reset_index(drop=True)
 
 
+def 找離群值(df):
+    """Tukey 盒鬚圖法：低於 Q1-1.5×IQR 或高於 Q3+1.5×IQR"""
+    欄 = df[["進口單價"] + 特徵]
+    q1, q3 = 欄.quantile(0.25), 欄.quantile(0.75)
+    iqr = q3 - q1
+    return (欄 < q1 - 1.5 * iqr) | (欄 > q3 + 1.5 * iqr)
+
+
 def 評估(y, 預測):
     mse = mean_squared_error(y, 預測)
     return {"R²": r2_score(y, 預測), "MSE": mse, "RMSE": mse ** 0.5}
@@ -50,6 +59,10 @@ def 評估(y, 預測):
 if __name__ == "__main__":
     df = 讀取資料()
     可用 = df[df["進口單價"].notna() & (df["初步值"] != "是")]
+    離群 = 找離群值(可用)
+    print("離群值", 離群.sum().to_dict(), "刪除", int(離群.any(axis=1).sum()), "個月")
+    離群月 = list(可用.index[離群.any(axis=1)])
+    可用 = 可用.drop(離群月)
     x_train, x_test, y_train, y_test = train_test_split(可用[特徵], 可用["進口單價"], test_size=0.2, random_state=42)
     模型 = {"線性迴歸": LinearRegression().fit(x_train, y_train),
           "決策樹迴歸": DecisionTreeRegressor(max_depth=3, random_state=42).fit(x_train, y_train)}
@@ -60,5 +73,5 @@ if __name__ == "__main__":
     print(表.round(3).to_string())
     print("訓練 R²", {名: round(m.score(x_train, y_train), 3) for 名, m in 模型.items()})
     print("截距", round(模型["線性迴歸"].intercept_, 4), "係數", dict(zip(特徵, 模型["線性迴歸"].coef_.round(5))))
-    joblib.dump({"模型": 模型, "成績": 表, "測試": list(x_test.index)}, 資料夾 / "模型.pkl")
+    joblib.dump({"模型": 模型, "成績": 表, "測試": list(x_test.index), "離群": 離群月}, 資料夾 / "模型.pkl")
     print("已存檔 模型.pkl")
