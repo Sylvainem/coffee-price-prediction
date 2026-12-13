@@ -40,8 +40,6 @@ with 左.container(border=True, height="stretch"):
         st.caption("最新預測，還沒有實際單價")
     elif r["初步值"] == "是":
         st.caption("實際單價是初步值，沒有放進模型")
-    elif r.name in 檔["離群"]:
-        st.caption("這個月是離群值，沒有放進模型")
     else:
         st.caption("這個月是測試資料" if r.name in 檔["測試"] else "這個月是訓練資料，模型已經看過")
 
@@ -49,7 +47,7 @@ with 左.container(border=True, height="stretch"):
 with 右.container(border=True, height="stretch"):
     st.subheader("每月實際與預測")
     圖 = df.set_index("日期")[["進口單價", "線性迴歸", "決策樹"]].rename(columns={"進口單價": "實際單價"})
-    起 = st.slider("開始年份（模型用 2004/01–2024/12 的資料）", 2004, 2026, 2021)
+    起 = st.slider("開始年份（模型用 2021/01 起的資料）", 2021, 2026, 2021)
     st.line_chart(圖[圖.index.year >= 起], color=["#3E2723", "#D2762B", "#A89F98"], y_label="美元/公斤", height=300)
 
 
@@ -69,6 +67,6 @@ with 左.container(border=True, height="stretch"):
 with 右.container(border=True, height="stretch"):
     st.subheader("查看模型評估")
     st.table(檔["成績"].loc[["線性迴歸", "決策樹迴歸"]].map("{:.3f}".format))
-    st.caption("R² 越接近 1 越好；MSE、RMSE 越小越好。隨機抽出 20% 測試，共 51 個月。")
+    st.caption("R² 越接近 1 越好；MSE、RMSE 越小越好。隨機抽出 20% 測試，共 14 個月。")
 
 st.caption("資料來源：財政部關務署（貨品號列 0901）、紐約咖啡期貨 KC=F、中央銀行。結果僅供參考。")
