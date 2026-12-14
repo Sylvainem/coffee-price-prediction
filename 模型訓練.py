@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-咖啡豆進口單價：線性迴歸、隨機森林迴歸
+咖啡豆進口單價：隨機森林（選用）、XGBoost、決策樹、線性迴歸 4 個迴歸模型比較
   Y = 進口單價（美元/公斤）；X = 期貨_落後1月、合理價缺口、匯率_上月
   資料期間：2021/01 起（之前受疫情影響、市場不同，不放進模型）
   資料清理：用 Tukey 盒鬚圖法檢查離群值；最後兩個月是初步值，保留
   資料分割：train_test_split，80% 訓練、20% 測試，random_state=42
 資料：../咖啡進口量_每月_2003-2026.csv（關務署進口、紐約期貨、央行匯率）
-輸出：模型.pkl（兩個模型與評估結果，給 app.py 用）
-用法：python 模型訓練.py
+輸出：模型.pkl（模型、評估結果、XGBoost 每月預測值，給 app.py 用）
+  XGBoost 只存算好的預測值，網頁就不用安裝 xgboost
+用法：python 模型訓練.py（需要安裝 xgboost）
 """
 import joblib
 from pathlib import Path
@@ -17,6 +18,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeRegressor
 
 資料夾 = Path(__file__).resolve().parent
 檔名 = "咖啡進口量_每月_2003-2026.csv"
@@ -59,13 +61,19 @@ def 評估(y, 預測):
 
 
 if __name__ == "__main__":
+    from xgboost import XGBRegressor                                      # 只有訓練時需要
+
     df = 讀取資料()
     可用 = df[df["進口單價"].notna()]
     離群 = 找離群值(可用)
     print("離群值", 離群.sum().to_dict())
     x_train, x_test, y_train, y_test = train_test_split(可用[特徵], 可用["進口單價"], test_size=0.2, random_state=42)
-    模型 = {"線性迴歸": LinearRegression().fit(x_train, y_train),
-          "隨機森林": RandomForestRegressor(n_estimators=100, random_state=42).fit(x_train, y_train)}
+    模型 = {"隨機森林": RandomForestRegressor(n_estimators=100, random_state=42),
+          "XGBoost": XGBRegressor(random_state=42),
+          "決策樹": DecisionTreeRegressor(max_depth=3, random_state=42),
+          "線性迴歸": LinearRegression()}
+    for m in 模型.values():
+        m.fit(x_train, y_train)
     成績 = {名: 評估(y_test, m.predict(x_test)) for 名, m in 模型.items()}
     成績["對照：上月單價"] = 評估(y_test, 可用.loc[x_test.index, "上月單價"])
     表 = pd.DataFrame(成績).T
@@ -73,5 +81,6 @@ if __name__ == "__main__":
     print(表.round(3).to_string())
     print("訓練 R²", {名: round(m.score(x_train, y_train), 3) for 名, m in 模型.items()})
     print("截距", round(模型["線性迴歸"].intercept_, 4), "係數", dict(zip(特徵, 模型["線性迴歸"].coef_.round(5))))
-    joblib.dump({"模型": 模型, "成績": 表, "測試": list(x_test.index)}, 資料夾 / "模型.pkl")
+    XGB預測 = pd.Series(模型.pop("XGBoost").predict(df[特徵]).astype(float), index=df["日期"])
+    joblib.dump({"模型": 模型, "XGBoost預測": XGB預測, "成績": 表, "測試": list(x_test.index)}, 資料夾 / "模型.pkl")
     print("已存檔 模型.pkl")

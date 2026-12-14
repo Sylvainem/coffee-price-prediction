@@ -14,12 +14,15 @@ st.set_page_config(page_title="咖啡單價預測系統", page_icon="☕", layou
 st.header("☕ 咖啡單價預測系統")
 
 檔 = joblib.load(資料夾 / "模型.pkl")
-線性, 森林 = 檔["模型"]["線性迴歸"], 檔["模型"]["隨機森林"]
+線性, 森林, 決策樹 = 檔["模型"]["線性迴歸"], 檔["模型"]["隨機森林"], 檔["模型"]["決策樹"]
 
 df = 讀取資料()
 df["月份"] = df["日期"].dt.strftime("%Y/%m")
 df["線性迴歸"] = 線性.predict(df[特徵])
 df["隨機森林"] = 森林.predict(df[特徵])
+df["決策樹"] = 決策樹.predict(df[特徵])
+df["XGBoost"] = df["日期"].map(檔["XGBoost預測"])          # 訓練時算好的預測值
+顏色 = {"隨機森林": "#D2762B", "XGBoost": "#4C8C6B", "決策樹": "#5B7DB1", "線性迴歸": "#A89F98"}
 最新 = df.iloc[-1]
 
 左, 右 = st.columns([1, 2])
@@ -45,10 +48,11 @@ with 左.container(border=True, height="stretch"):
 # ---------------------------------------------------------------- 2. 走勢圖
 with 右.container(border=True, height="stretch"):
     st.subheader("每月實際與預測")
-    圖 = df.set_index("日期")[["進口單價", "隨機森林", "線性迴歸"]].rename(columns={"進口單價": "實際單價"})
-    起 = st.slider("開始年份（模型用 2021/01 起的資料）", 2021, 2026, 2021)
-    st.line_chart(圖[圖.index.year >= 起], color=["#3E2723", "#D2762B", "#A89F98"], y_label="美元/公斤", height=300)
-
+    甲, 乙 = st.columns(2)
+    起 = 甲.slider("開始年份（模型用 2021/01 起的資料）", 2021, 2026, 2021)
+    選 = 乙.multiselect("要比較的模型", list(顏色), ["隨機森林", "線性迴歸"], placeholder="請選模型")
+    圖 = df.set_index("日期")[["進口單價"] + 選].rename(columns={"進口單價": "實際單價"})
+    st.line_chart(圖[圖.index.year >= 起], color=["#3E2723"] + [顏色[名] for 名 in 選], y_label="美元/公斤", height=300)
 
 左, 右 = st.columns(2)
 
@@ -67,7 +71,7 @@ with 左.container(border=True, height="stretch"):
 # ---------------------------------------------------------------- 4. 模型評估
 with 右.container(border=True, height="stretch"):
     st.subheader("查看模型評估")
-    st.table(檔["成績"].loc[["隨機森林", "線性迴歸"]].map("{:.3f}".format))
-    st.caption("R² 越接近 1 越好；MSE、RMSE 越小越好。隨機抽出 20% 測試，共 14 個月。")
+    st.table(檔["成績"].loc[list(顏色)].map("{:.3f}".format))
+    st.caption("隨機森林分數最高，所以選用。R² 越接近 1 越好；MSE、RMSE 越小越好。隨機抽出 20% 測試，共 14 個月。")
 
 st.caption("資料來源：財政部關務署（貨品號列 0901）、紐約咖啡期貨 KC=F、中央銀行。結果僅供參考。")
