@@ -5,6 +5,7 @@
 """
 import joblib
 
+import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
@@ -22,7 +23,9 @@ df["線性迴歸"] = 線性.predict(df[特徵])
 df["隨機森林"] = 森林.predict(df[特徵])
 df["決策樹"] = 決策樹.predict(df[特徵])
 df["XGBoost"] = df["日期"].map(檔["XGBoost預測"])          # 訓練時算好的預測值
-顏色 = {"隨機森林": "#D2762B", "XGBoost": "#4C8C6B", "決策樹": "#5B7DB1", "線性迴歸": "#A89F98"}
+顏色 = {"隨機森林": "tab:green", "XGBoost": "tab:purple", "決策樹": "tab:red", "線性迴歸": "tab:orange"}   # 和簡報的圖一樣
+plt.rcParams["font.sans-serif"] = ["Microsoft JhengHei", "Noto Sans CJK JP", "Noto Sans CJK TC"]   # Windows 用正黑體，網路上用 Noto
+plt.rcParams["axes.unicode_minus"] = False
 最新 = df.iloc[-1]
 
 左, 右 = st.columns([1, 2])
@@ -52,7 +55,17 @@ with 右.container(border=True, height="stretch"):
     起 = 甲.slider("開始年份（模型用 2021/01 起的資料）", 2021, 2026, 2021)
     選 = 乙.multiselect("要比較的模型", list(顏色), list(顏色), placeholder="請選模型")
     圖 = df.set_index("日期")[["進口單價"] + 選].rename(columns={"進口單價": "實際單價"})
-    st.line_chart(圖[圖.index.year >= 起], color=["#3E2723"] + [顏色[名] for 名 in 選], y_label="美元/公斤", height=300)
+    圖 = 圖[圖.index.year >= 起]
+    fig, ax = plt.subplots(figsize=(9, 4))
+    ax.plot(圖.index, 圖["實際單價"], color="black", linewidth=2.2, label="實際單價")
+    for 名 in 選:
+        ax.plot(圖.index, 圖[名], color=顏色[名], linewidth=1.3, label=名)
+    ax.set_ylabel("美元/公斤")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
 
 左, 右 = st.columns(2)
 
