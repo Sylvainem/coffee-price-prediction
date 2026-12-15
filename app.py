@@ -50,7 +50,7 @@ with 右.container(border=True, height="stretch"):
     st.subheader("每月實際與預測")
     甲, 乙 = st.columns(2)
     起 = 甲.slider("開始年份（模型用 2021/01 起的資料）", 2021, 2026, 2021)
-    選 = 乙.multiselect("要比較的模型", list(顏色), ["隨機森林", "線性迴歸"], placeholder="請選模型")
+    選 = 乙.multiselect("要比較的模型", list(顏色), list(顏色), placeholder="請選模型")
     圖 = df.set_index("日期")[["進口單價"] + 選].rename(columns={"進口單價": "實際單價"})
     st.line_chart(圖[圖.index.year >= 起], color=["#3E2723"] + [顏色[名] for 名 in 選], y_label="美元/公斤", height=300)
 
