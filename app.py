@@ -26,6 +26,11 @@ df["XGBoost"] = df["日期"].map(檔["XGBoost預測"])          # 訓練時算�
 顏色 = {"隨機森林": "tab:green", "XGBoost": "tab:purple", "決策樹": "tab:red", "線性迴歸": "tab:orange"}   # 和簡報的圖一樣
 plt.rcParams["font.sans-serif"] = ["Microsoft JhengHei", "Noto Sans CJK JP", "Noto Sans CJK TC"]   # Windows 用正黑體，網路上用 Noto
 plt.rcParams["axes.unicode_minus"] = False
+plt.rcParams.update({                                                   # 和網頁一樣的咖啡色系（.streamlit/config.toml）
+    "figure.facecolor": "#FBF7F2", "axes.facecolor": "#FBF7F2", "savefig.facecolor": "#FBF7F2",
+    "text.color": "#3E2723", "axes.labelcolor": "#7A6E66", "xtick.color": "#7A6E66", "ytick.color": "#7A6E66",
+    "axes.edgecolor": "#E3D5C6", "axes.spines.top": False, "axes.spines.right": False,
+    "grid.color": "#EADFD3", "xtick.major.size": 0, "ytick.major.size": 0, "font.size": 10})
 最新 = df.iloc[-1]
 
 左, 右 = st.columns([1, 2])
@@ -57,12 +62,13 @@ with 右.container(border=True, height="stretch"):
     圖 = df.set_index("日期")[["進口單價"] + 選].rename(columns={"進口單價": "實際單價"})
     圖 = 圖[圖.index.year >= 起]
     fig, ax = plt.subplots(figsize=(9, 4))
-    ax.plot(圖.index, 圖["實際單價"], color="black", linewidth=2.2, label="實際單價")
+    ax.plot(圖.index, 圖["實際單價"], color="#3E2723", linewidth=2.2, label="實際單價")
     for 名 in 選:
         ax.plot(圖.index, 圖[名], color=顏色[名], linewidth=1.3, label=名)
     ax.set_ylabel("美元/公斤")
-    ax.grid(alpha=0.3)
-    ax.legend(loc="upper left")
+    ax.grid(axis="y")
+    ax.spines["left"].set_visible(False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=len(選) + 1, frameon=False)
     fig.tight_layout()
     st.pyplot(fig)
     plt.close(fig)
