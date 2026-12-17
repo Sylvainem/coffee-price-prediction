@@ -78,11 +78,13 @@ with 右.container(border=True, height="stretch"):
 # ---------------------------------------------------------------- 3. 試算
 with 左.container(border=True, height="stretch"):
     st.subheader("試算：改變條件，單價會變多少？")
-    期貨 = st.slider("上月期貨（美分/磅）", 60.0, 420.0, float(round(最新["期貨_落後1月"], 1)), 0.1)
+    甲, 乙 = st.columns(2)
+    期貨 = 甲.slider("上月期貨（美分/磅）", 60.0, 420.0, float(round(最新["期貨_落後1月"], 1)), 0.1)
+    運費 = 乙.slider("上月運費（遠洋運費指數）", 250.0, 650.0, float(round(最新["運費_落後1月"], 1)), 0.1)
     甲, 乙 = st.columns(2)
     缺口 = 甲.slider("合理價缺口（%）", -25.0, 40.0, float(round(最新["合理價缺口"] * 100, 1)), 0.1)
     匯率 = 乙.slider("上月匯率（台幣/美元）", 27.0, 35.0, float(round(最新["匯率_上月"], 2)), 0.01)
-    條件 = pd.DataFrame([[期貨, 缺口 / 100, 匯率]], columns=特徵)
+    條件 = pd.DataFrame([[期貨, 缺口 / 100, 匯率, 運費]], columns=特徵)
     丙, 丁 = st.columns(2)
     丙.metric("隨機森林試算（美元/公斤）", f"{森林.predict(條件)[0]:.2f}")
     丁.metric("線性迴歸試算", f"{線性.predict(條件)[0]:.2f}")
@@ -93,4 +95,4 @@ with 右.container(border=True, height="stretch"):
     st.table(檔["成績"].loc[list(顏色)].map("{:.3f}".format))
     st.caption("隨機森林分數最高，所以選用。R² 越接近 1 越好；MSE、RMSE 越小越好。隨機抽出 20% 測試，共 14 個月。")
 
-st.caption("資料來源：財政部關務署（貨品號列 0901）、紐約咖啡期貨 KC=F、中央銀行。結果僅供參考。")
+st.caption("資料來源：財政部關務署（貨品號列 0901）、紐約咖啡期貨 KC=F、中央銀行、美國遠洋貨運價格指數（FRED PCU483111483111）。結果僅供參考。")
